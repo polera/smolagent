@@ -56,6 +56,32 @@ if [ -n "${WAARN_API_KEY:-}" ]; then
 	check_safe_arg "WAARN_API_KEY" "${WAARN_API_KEY}"
 fi
 
+CPUS="${SMOLAGENT_CPUS:-2}"
+case "${CPUS}" in
+''|*[!0-9]*)
+	echo "SMOLAGENT_CPUS must be a positive integer: ${SMOLAGENT_CPUS}" >&2
+	exit 1
+	;;
+esac
+CPUS=$(printf '%s' "${CPUS}" | sed 's/^0*//')
+if [ -z "${CPUS}" ]; then
+	echo "SMOLAGENT_CPUS must be a positive integer: ${SMOLAGENT_CPUS}" >&2
+	exit 1
+fi
+
+MEM="${SMOLAGENT_MEM:-1024}"
+case "${MEM}" in
+''|*[!0-9]*)
+	echo "SMOLAGENT_MEM must be a positive integer: ${SMOLAGENT_MEM}" >&2
+	exit 1
+	;;
+esac
+MEM=$(printf '%s' "${MEM}" | sed 's/^0*//')
+if [ -z "${MEM}" ]; then
+	echo "SMOLAGENT_MEM must be a positive integer: ${SMOLAGENT_MEM}" >&2
+	exit 1
+fi
+
 cd "${SMOLBSD_DIR}"
 ARCH=$(scripts/uname.sh -m)
 IMG="images/crush-${ARCH}:latest.img"
@@ -229,7 +255,7 @@ if [ -n "${USER_EXTRA}" ]; then
 	QEMU_EXTRA="${QEMU_EXTRA} ${USER_EXTRA}"
 fi
 
-set -- -f "${CONF}" -c 2 -m 1024 -w "${WORKDIR}" -E "${FW_FILES}" -x "${QEMU_EXTRA}" "$@"
+set -- -f "${CONF}" -c "${CPUS}" -m "${MEM}" -w "${WORKDIR}" -E "${FW_FILES}" -x "${QEMU_EXTRA}" "$@"
 if [ -n "${FW_ENV}" ]; then
 	set -- "$@" -e "${FW_ENV}"
 fi
