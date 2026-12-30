@@ -52,6 +52,7 @@
     }
   },
   "options": {
+    "data_directory": "/mnt/.crush",
     "default_mode": "yolo",
     "tui": {
       "active_theme": "keanu"
