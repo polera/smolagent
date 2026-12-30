@@ -1,9 +1,5 @@
 # smolagent
 
-<p align="center">
-  <img src="assets/smolagent.svg" alt="smolagent mascot" width="180">
-</p>
-
 Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setup for running a terminal AI coding agent ([`crush`](https://github.com/charmbracelet/crush)) configured against the local `waarn` proxy.
 
 ![Sample smolagent session running Crush inside a smolBSD microVM](assets/smolagent-session.png)
