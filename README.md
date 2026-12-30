@@ -1,15 +1,12 @@
 # smolagent
 
-Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setup for running a terminal AI coding agent (`crush`) configured against the local `waarn` proxy.
-
-> **Note on OpenCode vs. Crush:** OpenCode v2 (`anomalyco/opencode`) requires Bun and native addons that have no NetBSD port. This setup uses Charmbracelet's Go-based [`crush`](https://github.com/charmbracelet/crush) (which publishes native NetBSD `arm64`/`amd64` binaries and has built-in `smolBSD` support via `SMOLerfile.crush`).
+Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setup for running a terminal AI coding agent ([`crush`](https://github.com/charmbracelet/crush)) configured against the local `waarn` proxy.
 
 ## Files
 
 - `setup.sh` — Installs host prerequisites (`brew` on macOS, `apt-get` on Debian/Ubuntu), clones `smolBSD`, and builds `crush-<arch>:latest`.
 - `run.sh` — Launches the `crush` microVM with a host directory mounted at `/mnt` and `crush.json` injected via `fw_cfg`.
-- `crush.json` — `crush` provider configuration mirroring `opencode.jsonc`, pointing `waarn` at `http://10.0.2.2:4000/v1` (QEMU user-mode networking's gateway to host `127.0.0.1:4000`).
-- `opencode.jsonc` — Host OpenCode v2 configuration.
+- `crush.json` — `crush` provider configuration pointing `waarn` at `http://10.0.2.2:4000/v1` (QEMU user-mode networking's gateway to host `127.0.0.1:4000`).
 
 ## Quickstart
 
@@ -49,7 +46,7 @@ Edit `crush.json` in the smolagent checkout, before launching `run.sh`. Change `
 "base_url": "http://10.0.2.2:8080/custom/v1"
 ```
 
-The URL must be reachable **from the microVM**: `10.0.2.2` is QEMU's host gateway, while `127.0.0.1` inside the VM refers to the VM itself. For a remote proxy, use its reachable hostname and HTTPS URL. `run.sh` injects `crush.json` when it launches the VM. `opencode.jsonc` is for host OpenCode and does not configure the VM.
+The URL must be reachable **from the microVM**: `10.0.2.2` is QEMU's host gateway, while `127.0.0.1` inside the VM refers to the VM itself. For a remote proxy, use its reachable hostname and HTTPS URL. `run.sh` injects `crush.json` when it launches the VM.
 
 To use another OpenAI API-compatible proxy, keep `providers.waarn.type` as `openai-compat`, set its `base_url` as above, and replace the entries in `providers.waarn.models` with model IDs and limits supported by that proxy. The `waarn` provider name can remain unchanged. For example, replace the `models` array with:
 
