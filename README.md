@@ -33,6 +33,26 @@ WAARN_API_KEY=your-key ./run.sh /path/to/your/project
 
 Exiting `crush` cleanly halts the microVM. To force-exit at any time, press **`Ctrl-A` `x`**.
 
+## Shell Alias
+
+To run `smolagent` from any project directory, add an alias to your shell config:
+
+- **bash / zsh** (`~/.bashrc` or `~/.zshrc`):
+  ```sh
+  alias smolagent='/path/to/smolagent/run.sh'
+  ```
+- **fish** (`~/.config/fish/config.fish`):
+  ```fish
+  alias smolagent '/path/to/smolagent/run.sh'
+  ```
+
+Reload your shell (e.g., `source ~/.zshrc`), then run `smolagent` inside any project directory (or `smolagent /path/to/project`).
+
+> **Hint:** `run.sh` automatically forwards `WAARN_API_KEY` from your environment. Either export it in your shell config (`export WAARN_API_KEY="your-key"` in bash/zsh, or `set -gx WAARN_API_KEY "your-key"` in fish) or pass it inline when invoking the alias:
+> ```sh
+> WAARN_API_KEY=your-key smolagent
+> ```
+
 ## Listing microVMs
 
 From `smolBSD/`:
