@@ -1,6 +1,6 @@
 # smolagent
 
-Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setup for running a terminal AI coding agent (`crush`) configured against the local `waarn` LiteLLM proxy.
+Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setup for running a terminal AI coding agent (`crush`) configured against the local `waarn` proxy.
 
 > **Note on OpenCode vs. Crush:** OpenCode v2 (`anomalyco/opencode`) requires Bun and native addons that have no NetBSD port. This setup uses Charmbracelet's Go-based [`crush`](https://github.com/charmbracelet/crush) (which publishes native NetBSD `arm64`/`amd64` binaries and has built-in `smolBSD` support via `SMOLerfile.crush`).
 
@@ -12,6 +12,8 @@ Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setu
 - `opencode.jsonc` — Host OpenCode v2 configuration.
 
 ## Quickstart
+
+By default, run [`polera/waarn`](https://github.com/polera/waarn) (https://waarn.dev) on your host. It provides the proxy that the microVM connects to at `http://10.0.2.2:4000/v1`. To use a different address or an OpenAI API-compatible proxy instead, see [Proxy configuration](#proxy-configuration).
 
 ```sh
 git clone <your-repo-url> smolagent
@@ -32,6 +34,31 @@ WAARN_API_KEY=your-key ./run.sh /path/to/your/project
 ```
 
 Exiting `crush` cleanly halts the microVM. To force-exit at any time, press **`Ctrl-A` `x`**.
+
+## Proxy configuration
+
+Edit `crush.json` in the smolagent checkout, before launching `run.sh`. Change `providers.waarn.base_url` to the proxy's OpenAI-compatible API base URL, including any required path prefix and `/v1` (or whatever base path your proxy specifies). For example, a host proxy on port 8080 with a `/custom/v1` base path would use:
+
+```json
+"base_url": "http://10.0.2.2:8080/custom/v1"
+```
+
+The URL must be reachable **from the microVM**: `10.0.2.2` is QEMU's host gateway, while `127.0.0.1` inside the VM refers to the VM itself. For a remote proxy, use its reachable hostname and HTTPS URL. `run.sh` injects this `crush.json` at launch, so restart the VM after editing; no image rebuild is needed. `opencode.jsonc` is for host OpenCode and does not configure the VM.
+
+To use another OpenAI API-compatible proxy, keep `providers.waarn.type` as `openai-compat`, set its `base_url` as above, and replace the entries in `providers.waarn.models` with model IDs and limits supported by that proxy. The `waarn` provider name can remain unchanged. For example, replace the `models` array with:
+
+```json
+"models": [
+  {
+    "id": "your-proxy-model-id",
+    "name": "Your proxy model",
+    "context_window": 128000,
+    "default_max_tokens": 8192
+  }
+]
+```
+
+Substitute the proxy's actual model ID and limits, then select that model in Crush. If the proxy requires a key, set `WAARN_API_KEY` to its key: the existing `api_key` setting references that variable, and `run.sh` forwards it to the VM. Avoid putting the key directly in `crush.json`.
 
 ## Shell Alias
 
