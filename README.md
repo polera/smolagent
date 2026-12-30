@@ -6,6 +6,8 @@
 
 Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setup for running a terminal AI coding agent ([`crush`](https://github.com/charmbracelet/crush)) configured against the local `waarn` proxy.
 
+![Sample smolagent session running Crush inside a smolBSD microVM](assets/smolagent-session.png)
+
 ## Files
 
 - `setup.sh` — Installs host prerequisites (`brew` on macOS, `apt-get` on Debian/Ubuntu), clones `smolBSD`, and builds `crush-<arch>:latest`.
