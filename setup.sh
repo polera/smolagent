@@ -64,6 +64,9 @@ awk '
 		print "RUN echo '\''if [ -n \"\\${SMOLAGENT_SIZE_FILE:-}\" ] && [ -r /var/qemufwcfg/opt/org.smolbsd.file.resize_helper ]; then /bin/sh /var/qemufwcfg/opt/org.smolbsd.file.resize_helper 3</dev/console </dev/null >/dev/null 2>&1 & fi'\'' >>/etc/rc.local"
 		print "USER crush"
 	}
+	$0 == "INCLUDE smolerfiles/agent-launch.inc" {
+		print "RUN sed -i.bak '\''s|^[[:space:]]*crush$|crush --cwd /mnt --data-dir /home/crush/.local/share/crush/mnt|'\'' .profile && rm .profile.bak"
+	}
 ' smolerfiles/SMOLerfile.crush > "$RESIZE_RECIPE"
 ./smoler.sh build -y ${MAKE_EXTRA} "$RESIZE_RECIPE"
 
