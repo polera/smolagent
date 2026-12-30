@@ -28,7 +28,16 @@ TMPCONF=$(mktemp "${TMPBASE%/}/crush-$$.XXXXXX")
 CONF="${TMPCONF}.conf"
 mv "${TMPCONF}" "${CONF}"
 SVC=$(basename "${CONF}" .conf)
+RESIZE_FILE=
+RESIZE_PID=
 cleanup() {
+	if [ -n "${RESIZE_PID}" ]; then
+		kill "${RESIZE_PID}" 2>/dev/null || :
+		wait "${RESIZE_PID}" 2>/dev/null || :
+	fi
+	if [ -n "${RESIZE_FILE}" ]; then
+		rm -f "${RESIZE_FILE}"
+	fi
 	rm -f "${TMPCONF}" "${CONF}" "${SMOLBSD_DIR}/qemu-${SVC}.pid"
 }
 trap cleanup EXIT
@@ -40,9 +49,32 @@ img="${IMG}"
 root="NAME=crushroot"
 EOF
 
-set -- -f "${CONF}" -m 1024 -w "${WORKDIR}" -E "crush=${SCRIPT_DIR}/crush.json" -x "-snapshot -no-reboot" "$@"
+FW_FILES="crush=${SCRIPT_DIR}/crush.json"
+FW_ENV=
+if [ "${SMOLAGENT_RESIZE:-1}" = 1 ] && [ -t 0 ]; then
+	RESIZE_FILE=$(mktemp "${WORKDIR}/.smolagent-size.XXXXXX")
+	chmod 644 "${RESIZE_FILE}"
+	FW_FILES="${FW_FILES},resize_helper=${SCRIPT_DIR}/serial-resize.sh"
+	FW_ENV="SMOLAGENT_SIZE_FILE=${RESIZE_FILE##*/}"
+	(
+		last=
+		while :; do
+			size=$(stty size </dev/tty 2>/dev/null) || break
+			if [ "${size}" != "${last}" ]; then
+				printf '%s\n' "${size}" > "${RESIZE_FILE}"
+				last=${size}
+			fi
+			sleep 0.25
+		done
+	) &
+	RESIZE_PID=$!
+fi
+set -- -f "${CONF}" -m 1024 -w "${WORKDIR}" -E "${FW_FILES}" -x "-snapshot -no-reboot" "$@"
 if [ -n "${WAARN_API_KEY:-}" ]; then
-	set -- "$@" -e "WAARN_API_KEY=${WAARN_API_KEY}"
+	FW_ENV="${FW_ENV}${FW_ENV:+,}WAARN_API_KEY=${WAARN_API_KEY}"
+fi
+if [ -n "${FW_ENV}" ]; then
+	set -- "$@" -e "${FW_ENV}"
 fi
 
 ./startnb.sh "$@"

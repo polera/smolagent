@@ -35,6 +35,12 @@ WAARN_API_KEY=your-key ./run.sh /path/to/your/project
 
 Exiting `crush` cleanly halts the microVM. To force-exit at any time, press **`Ctrl-A` `x`**.
 
+## Automatic serial console resizing
+
+Serial console resizing is enabled by default when you launch `./run.sh` from an interactive terminal.
+
+Grow and shrink the window while Crush is running. The host writes terminal dimensions to a temporary `.smolagent-size.*` file in the writable project directory; the guest reads it over the existing 9P mount and updates the console TTY. Keyboard input and display still use QEMU serial, and no extra network port is opened. The launcher removes the file on exit.
+
 ## Proxy configuration
 
 Edit `crush.json` in the smolagent checkout, before launching `run.sh`. Change `providers.waarn.base_url` to the proxy's OpenAI-compatible API base URL, including any required path prefix and `/v1` (or whatever base path your proxy specifies). For example, a host proxy on port 8080 with a `/custom/v1` base path would use:
@@ -43,7 +49,7 @@ Edit `crush.json` in the smolagent checkout, before launching `run.sh`. Change `
 "base_url": "http://10.0.2.2:8080/custom/v1"
 ```
 
-The URL must be reachable **from the microVM**: `10.0.2.2` is QEMU's host gateway, while `127.0.0.1` inside the VM refers to the VM itself. For a remote proxy, use its reachable hostname and HTTPS URL. `run.sh` injects this `crush.json` at launch, so restart the VM after editing; no image rebuild is needed. `opencode.jsonc` is for host OpenCode and does not configure the VM.
+The URL must be reachable **from the microVM**: `10.0.2.2` is QEMU's host gateway, while `127.0.0.1` inside the VM refers to the VM itself. For a remote proxy, use its reachable hostname and HTTPS URL. `run.sh` injects `crush.json` when it launches the VM. `opencode.jsonc` is for host OpenCode and does not configure the VM.
 
 To use another OpenAI API-compatible proxy, keep `providers.waarn.type` as `openai-compat`, set its `base_url` as above, and replace the entries in `providers.waarn.models` with model IDs and limits supported by that proxy. The `waarn` provider name can remain unchanged. For example, replace the `models` array with:
 

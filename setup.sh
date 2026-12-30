@@ -55,6 +55,16 @@ fi
 
 echo "Building crush microVM image..."
 cd "${SMOLBSD_DIR}"
-./smoler.sh build -y ${MAKE_EXTRA} smolerfiles/SMOLerfile.crush
+RESIZE_RECIPE=$(mktemp smolerfiles/SMOLerfile.crush-resize.XXXXXX)
+trap 'rm -f "$RESIZE_RECIPE"' EXIT
+awk '
+	{ print }
+	$0 == "INCLUDE smolerfiles/agent.inc" {
+		print "USER root"
+		print "RUN echo '\''if [ -n \"\\${SMOLAGENT_SIZE_FILE:-}\" ] && [ -r /var/qemufwcfg/opt/org.smolbsd.file.resize_helper ]; then /bin/sh /var/qemufwcfg/opt/org.smolbsd.file.resize_helper 3</dev/console </dev/null >/dev/null 2>&1 & fi'\'' >>/etc/rc.local"
+		print "USER crush"
+	}
+' smolerfiles/SMOLerfile.crush > "$RESIZE_RECIPE"
+./smoler.sh build -y ${MAKE_EXTRA} "$RESIZE_RECIPE"
 
 echo "Setup complete. Run ./run.sh [project-dir] to start the microVM."
