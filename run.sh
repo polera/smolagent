@@ -16,6 +16,13 @@ else
 	WORKDIR=$(pwd)
 fi
 
+CRUSH_CONFIG="${SCRIPT_DIR}/crush.json"
+if [ -n "${HOME:-}" ] && [ -f "${HOME}/.config/crush/crush.json" ]; then
+	CRUSH_CONFIG="${HOME}/.config/crush/crush.json"
+elif [ ! -e "${WORKDIR}/crush.json" ] && [ ! -L "${WORKDIR}/crush.json" ]; then
+	cp -i "${CRUSH_CONFIG}" "${WORKDIR}/crush.json" </dev/null
+fi
+
 cd "${SMOLBSD_DIR}"
 ARCH=$(scripts/uname.sh -m)
 IMG="images/crush-${ARCH}:latest.img"
@@ -49,7 +56,7 @@ img="${IMG}"
 root="NAME=crushroot"
 EOF
 
-FW_FILES="crush=${SCRIPT_DIR}/crush.json"
+FW_FILES="crush=${CRUSH_CONFIG}"
 FW_ENV=
 if [ "${SMOLAGENT_RESIZE:-1}" = 1 ] && [ -t 0 ]; then
 	RESIZE_FILE=$(mktemp "${WORKDIR}/.smolagent-size.XXXXXX")

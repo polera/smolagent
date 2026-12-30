@@ -24,6 +24,10 @@ Run `crush` against a project directory (defaults to the current directory):
 ./run.sh /path/to/your/project
 ```
 
+On launch, `run.sh` injects the host's `~/.config/crush/crush.json` into the microVM via QEMU `fw_cfg` if the file exists. The guest installs it as `/home/crush/.config/crush/crush.json`, so Crush loads it even when `/mnt` has no config. Existing project settings can still override the guest's global settings. If you already have a Crush image, rerun `./setup.sh` to rebuild it with the updated config location.
+
+If the host config is absent, `run.sh` injects the checkout's bundled `crush.json` and copies it into the project directory only if that path is missing. Existing project configs are left untouched.
+
 To pass `WAARN_API_KEY`:
 
 ```sh
@@ -40,7 +44,7 @@ Grow and shrink the window while Crush is running. The host writes terminal dime
 
 ## Proxy configuration
 
-Edit `crush.json` in the smolagent checkout, before launching `run.sh`. Change `providers.waarn.base_url` to the proxy's OpenAI-compatible API base URL, including any required path prefix and `/v1` (or whatever base path your proxy specifies). For example, a host proxy on port 8080 with a `/custom/v1` base path would use:
+Before launching `run.sh`, edit the config it will inject: `~/.config/crush/crush.json` if present, otherwise `crush.json` in the smolagent checkout. Change `providers.waarn.base_url` to the proxy's OpenAI-compatible API base URL, including any required path prefix and `/v1` (or whatever base path your proxy specifies). For example, a host proxy on port 8080 with a `/custom/v1` base path would use:
 
 ```json
 "base_url": "http://10.0.2.2:8080/custom/v1"

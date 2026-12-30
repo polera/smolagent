@@ -58,6 +58,17 @@ cd "${SMOLBSD_DIR}"
 RESIZE_RECIPE=$(mktemp smolerfiles/SMOLerfile.crush-resize.XXXXXX)
 trap 'rm -f "$RESIZE_RECIPE"' EXIT
 awk '
+	/^ARG CONF_FILES=/ {
+		print "ARG CONF_FILES=/var/qemufwcfg/opt/org.smolbsd.file.crush /mnt/crush.json"
+		print "ARG CONF_MODE=600"
+		files = 1
+		next
+	}
+	/^ARG CONF_TARGET=/ {
+		print "ARG CONF_TARGET=.config/crush/crush.json"
+		target = 1
+		next
+	}
 	{ print }
 	$0 == "INCLUDE smolerfiles/agent.inc" {
 		print "USER root"
@@ -65,9 +76,15 @@ awk '
 		print "USER crush"
 	}
 	$0 == "INCLUDE smolerfiles/agent-launch.inc" {
+		print "RUN sed -i.bak '\''/^[[:space:]]*chown -R crush /d'\'' cmd.sh && rm cmd.sh.bak"
 		print "RUN sed -i.bak '\''s|^[[:space:]]*crush$|crush --cwd /mnt --data-dir /home/crush/.local/share/crush/mnt|'\'' .profile && rm .profile.bak"
+		launch = 1
 	}
-' smolerfiles/SMOLerfile.crush > "$RESIZE_RECIPE"
+	END { if (!files || !target || !launch) exit 1 }
+' smolerfiles/SMOLerfile.crush > "$RESIZE_RECIPE" || {
+	echo "Could not configure the upstream Crush recipe." >&2
+	exit 1
+}
 ./smoler.sh build -y ${MAKE_EXTRA} "$RESIZE_RECIPE"
 
 echo "Setup complete. Run ./run.sh [project-dir] to start the microVM."
