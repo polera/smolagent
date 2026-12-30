@@ -1,0 +1,67 @@
+{
+  "$schema": "https://charm.land/crush.json",
+  "providers": {
+    "waarn": {
+      "type": "openai-compat",
+      "base_url": "http://10.0.2.2:4000/v1",
+      "api_key": "$WAARN_API_KEY",
+      "models": [
+        {
+          "id": "openrouter-auto",
+          "name": "OpenRouter Auto (via waarn)",
+          "context_window": 128000,
+          "default_max_tokens": 8192
+        },
+        {
+          "id": "auto",
+          "name": "waarn Auto Router",
+          "context_window": 128000,
+          "default_max_tokens": 8192
+        },
+        {
+          "id": "gemini-4-hydrogen",
+          "name": "Gemini 4 Hydrogen",
+          "context_window": 128000,
+          "default_max_tokens": 8192
+        },
+        {
+          "id": "gemini-4-helium",
+          "name": "Gemini 4 Helium",
+          "context_window": 128000,
+          "default_max_tokens": 8192
+        },
+        {
+          "id": "gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "context_window": 128000,
+          "default_max_tokens": 8192
+        },
+        {
+          "id": "claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5",
+          "context_window": 200000,
+          "default_max_tokens": 8192
+        },
+        {
+          "id": "ergo-1.0",
+          "name": "Amazon Ergo 1.0",
+          "context_window": 128000,
+          "default_max_tokens": 8192
+        }
+      ]
+    }
+  },
+  "options": {
+    "default_mode": "yolo",
+    "tui": {
+      "active_theme": "keanu"
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "command": "sh -c '[ -f /etc/include/shutdown ] && command -v doas >/dev/null 2>&1 || exit 0; printf \"%s\\n\" \"if ! pgrep -x crush >/dev/null 2>&1; then\" \"\tsync\" \"\tcase \\\"\\$(uname -m)\\\" in\" \"\tevbarm*) doas /sbin/poweroff -lq ;;\" \"\t*) doas /sbin/reboot -lq ;;\" \"\tesac\" \"fi\" > \"$HOME/.bash_logout\"'"
+      }
+    ]
+  }
+}

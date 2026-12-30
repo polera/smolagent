@@ -1,0 +1,59 @@
+#!/bin/sh
+set -e
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SMOLBSD_DIR="${SCRIPT_DIR}/smolBSD"
+
+OS=$(uname -s)
+case "$OS" in
+Darwin)
+	if ! command -v brew >/dev/null 2>&1; then
+		echo "Homebrew is required on macOS: https://brew.sh" >&2
+		exit 1
+	fi
+	echo "Installing smolBSD dependencies via Homebrew..."
+	brew install curl git bmake qemu socat jq lsof picocom
+	MAKE_EXTRA="NOSUDO=1"
+	;;
+Linux)
+	if command -v apt-get >/dev/null 2>&1; then
+		echo "Installing smolBSD dependencies via apt-get..."
+		sudo apt-get update
+		sudo apt-get install -y curl git bmake qemu-system-x86 uuid-runtime binutils libarchive-tools gdisk socat jq lsof picocom
+	else
+		echo "Please ensure curl, git, bmake, qemu, uuidgen, nm, bsdtar, sgdisk, socat, jq, lsof, and picocom are installed." >&2
+	fi
+	MAKE_EXTRA=""
+	;;
+NetBSD)
+	MAKE_EXTRA=""
+	;;
+*)
+	echo "Unsupported host OS: $OS" >&2
+	exit 1
+	;;
+esac
+
+if [ ! -d "${SMOLBSD_DIR}/.git" ]; then
+	echo "Cloning smolBSD into ${SMOLBSD_DIR}..."
+	git clone --depth 1 https://github.com/NetBSDfr/smolBSD.git "${SMOLBSD_DIR}"
+fi
+
+SHUTDOWN_SCRIPT="${SMOLBSD_DIR}/service/common/shutdown"
+if [ -f "${SHUTDOWN_SCRIPT}" ] && grep -q '^halt -lq$' "${SHUTDOWN_SCRIPT}"; then
+	SHUTDOWN_TMP="${SHUTDOWN_SCRIPT}.tmp"
+	sed '/^halt -lq$/d' "${SHUTDOWN_SCRIPT}" > "${SHUTDOWN_TMP}"
+	cat >> "${SHUTDOWN_TMP}" <<'EOF'
+case "$(uname -m)" in
+evbarm*) poweroff -lq ;;
+*) reboot -lq ;;
+esac
+EOF
+	mv "${SHUTDOWN_TMP}" "${SHUTDOWN_SCRIPT}"
+fi
+
+echo "Building crush microVM image..."
+cd "${SMOLBSD_DIR}"
+./smoler.sh build -y ${MAKE_EXTRA} smolerfiles/SMOLerfile.crush
+
+echo "Setup complete. Run ./run.sh [project-dir] to start the microVM."

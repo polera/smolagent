@@ -1,0 +1,146 @@
+# smolagent
+
+Lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM setup for running a terminal AI coding agent (`crush`) configured against the local `waarn` LiteLLM proxy.
+
+> **Note on OpenCode vs. Crush:** OpenCode v2 (`anomalyco/opencode`) requires Bun and native addons that have no NetBSD port. This setup uses Charmbracelet's Go-based [`crush`](https://github.com/charmbracelet/crush) (which publishes native NetBSD `arm64`/`amd64` binaries and has built-in `smolBSD` support via `SMOLerfile.crush`).
+
+## Files
+
+- `setup.sh` — Installs host prerequisites (`brew` on macOS, `apt-get` on Debian/Ubuntu), clones `smolBSD`, and builds `crush-<arch>:latest`.
+- `run.sh` — Launches the `crush` microVM with a host directory mounted at `/mnt` and `crush.json` injected via `fw_cfg`.
+- `crush.json` — `crush` provider configuration mirroring `opencode.jsonc`, pointing `waarn` at `http://10.0.2.2:4000/v1` (QEMU user-mode networking's gateway to host `127.0.0.1:4000`).
+- `opencode.jsonc` — Host OpenCode v2 configuration.
+
+## Quickstart
+
+```sh
+git clone <your-repo-url> smolagent
+cd smolagent
+./setup.sh
+```
+
+Run `crush` against a project directory (defaults to the current directory):
+
+```sh
+./run.sh /path/to/your/project
+```
+
+To pass `WAARN_API_KEY`:
+
+```sh
+WAARN_API_KEY=your-key ./run.sh /path/to/your/project
+```
+
+Exiting `crush` cleanly halts the microVM. To force-exit at any time, press **`Ctrl-A` `Ctrl-X`**.
+
+## Listing microVMs
+
+From `smolBSD/`:
+
+- **Built images**:
+  ```sh
+  ./smoler.sh images
+  ./smoler.sh images ok   # only images with verified smolsig
+  ```
+- **Running VMs**:
+  ```sh
+  pgrep -fl qemu-system
+  ls -l qemu-*.pid 2>/dev/null
+  ```
+
+## Start on Boot and Halt on Host Shutdown
+
+For unattended/background VMs, run `startnb.sh` in the foreground under your host service manager (`launchd` on macOS, `systemd` on Linux):
+
+- Do **not** pass `-d` (the service manager supervises the process and sends `SIGTERM` on shutdown).
+- Do **not** use `-P` / `use_pty=y` (no TTY is attached at boot). Use `-t <port>` (e.g., `-t 4444`) to expose the serial console over TCP (`nc 127.0.0.1 4444`), or run `sshd` inside the guest.
+- **Clean guest halt:** `startnb.sh` traps `SIGTERM` and stops QEMU. This is safe out of the box for read-only roots (`MOUNTRO=y`). For read-write images, send `halt -p` over SSH or trigger an ACPI powerdown via QMP before stopping QEMU.
+
+### macOS (`launchd`)
+
+1. Create a wrapper script (e.g. `service-run.sh`, `chmod +x`):
+
+   ```sh
+   #!/bin/sh
+   cd /Users/polera/org/projects/smolagent/smolBSD || exit 1
+   exec ./startnb.sh \
+     -k kernels/evbarm-aarch64/smolbsd \
+     -i images/crush-evbarm-aarch64:latest.img \
+     -m 1024 \
+     -t 4444 \
+     -w /Users/polera/org/projects/smolagent
+   ```
+
+2. Create a plist at `~/Library/LaunchAgents/org.smolbsd.crush.plist` (user login) or `/Library/LaunchDaemons/org.smolbsd.crush.plist` (system boot):
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+     "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+     <key>Label</key>
+     <string>org.smolbsd.crush</string>
+
+     <key>ProgramArguments</key>
+     <array>
+       <string>/Users/polera/org/projects/smolagent/service-run.sh</string>
+     </array>
+
+     <key>EnvironmentVariables</key>
+     <dict>
+       <key>PATH</key>
+       <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+     </dict>
+
+     <key>RunAtLoad</key>
+     <true/>
+
+     <key>KeepAlive</key>
+     <true/>
+
+     <key>StandardOutPath</key>
+     <string>/tmp/smolbsd-crush.log</string>
+     <key>StandardErrorPath</key>
+     <string>/tmp/smolbsd-crush.err</string>
+   </dict>
+   </plist>
+   ```
+
+3. Load and start the service:
+
+   ```sh
+   # User login (LaunchAgent):
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.smolbsd.crush.plist
+
+   # System boot (LaunchDaemon):
+   sudo chown root:wheel /Library/LaunchDaemons/org.smolbsd.crush.plist
+   sudo launchctl bootstrap system /Library/LaunchDaemons/org.smolbsd.crush.plist
+   ```
+
+### Linux (`systemd`)
+
+Create `/etc/systemd/system/smolbsd-crush.service` (adjusting paths and architecture as needed):
+
+```ini
+[Unit]
+Description=smolBSD crush microVM
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/path/to/smolagent/smolBSD
+ExecStart=/path/to/smolagent/smolBSD/startnb.sh -k kernels/amd64/smolbsd -i images/crush-amd64:latest.img -m 1024 -t 4444 -w /path/to/project -x "-qmp unix:/tmp/qmp-crush.sock,server,nowait"
+ExecStop=/bin/sh -c 'echo "{\"execute\":\"qmp_capabilities\"}{\"execute\":\"system_powerdown\"}" | socat - UNIX-CONNECT:/tmp/qmp-crush.sock || true'
+Restart=on-failure
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable and start it:
+
+```sh
+sudo systemctl enable --now smolbsd-crush.service
+```
