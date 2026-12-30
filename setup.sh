@@ -44,9 +44,10 @@ if [ -f "${SHUTDOWN_SCRIPT}" ] && grep -q '^halt -lq$' "${SHUTDOWN_SCRIPT}"; the
 	SHUTDOWN_TMP="${SHUTDOWN_SCRIPT}.tmp"
 	sed '/^halt -lq$/d' "${SHUTDOWN_SCRIPT}" > "${SHUTDOWN_TMP}"
 	cat >> "${SHUTDOWN_TMP}" <<'EOF'
+sync
 case "$(uname -m)" in
-evbarm*) poweroff -lq ;;
-*) reboot -lq ;;
+evbarm*) poweroff -lnq ;;
+*) reboot -lnq ;;
 esac
 EOF
 	mv "${SHUTDOWN_TMP}" "${SHUTDOWN_SCRIPT}"

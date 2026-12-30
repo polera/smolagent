@@ -31,7 +31,7 @@ To pass `WAARN_API_KEY`:
 WAARN_API_KEY=your-key ./run.sh /path/to/your/project
 ```
 
-Exiting `crush` cleanly halts the microVM. To force-exit at any time, press **`Ctrl-A` `Ctrl-X`**.
+Exiting `crush` cleanly halts the microVM. To force-exit at any time, press **`Ctrl-A` `x`**.
 
 ## Listing microVMs
 

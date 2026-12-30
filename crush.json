@@ -60,7 +60,7 @@
   "hooks": {
     "SessionStart": [
       {
-        "command": "sh -c '[ -f /etc/include/shutdown ] && command -v doas >/dev/null 2>&1 || exit 0; printf \"%s\\n\" \"if ! pgrep -x crush >/dev/null 2>&1; then\" \"\tsync\" \"\tcase \\\"\\$(uname -m)\\\" in\" \"\tevbarm*) doas /sbin/poweroff -lq ;;\" \"\t*) doas /sbin/reboot -lq ;;\" \"\tesac\" \"fi\" > \"$HOME/.bash_logout\"'"
+        "command": "sh -c '[ -f /etc/include/shutdown ] && command -v doas >/dev/null 2>&1 || exit 0; printf \"%s\\n\" \"if ! pgrep -x crush >/dev/null 2>&1; then\" \"\tsync\" \"\tdoas /sbin/umount -f /mnt /var/qemufwcfg >/dev/null 2>&1 || true\" \"\tdoas /sbin/mount -u -o ro / >/dev/null 2>&1 || true\" \"\tsync\" \"\tcase \\\"\\$(uname -m)\\\" in\" \"\tevbarm*) doas /sbin/poweroff -lnq ;;\" \"\t*) doas /sbin/reboot -lnq ;;\" \"\tesac\" \"fi\" > \"$HOME/.bash_logout\"'"
       }
     ]
   }
