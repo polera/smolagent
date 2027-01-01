@@ -29,19 +29,19 @@ var registry = []Spec{
 		Name:        "opencode",
 		Kind:        KindContainer,
 		Service:     "opencode",
-		Description: "OpenCode CLI in a locked-down Alpine Linux container",
+		Description: "OpenCode CLI in an isolated container",
 	},
 	{
 		Name:        "pi",
 		Kind:        KindContainer,
 		Service:     "pi",
-		Description: "Pi coding agent in a locked-down Alpine Linux container",
+		Description: "Pi coding agent in an isolated container",
 	},
 	{
 		Name:        "crush-linux",
 		Kind:        KindContainer,
 		Service:     "crush",
-		Description: "Crush coding agent in a locked-down Alpine Linux container",
+		Description: "Crush coding agent in an isolated container",
 	},
 }
 

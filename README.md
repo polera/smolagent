@@ -3,7 +3,7 @@
 Isolated environments for running terminal AI coding agents against a local project directory:
 
 - **Crush** inside a lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM.
-- **Crush** (`crush-linux`), **OpenCode**, or **Pi** inside a locked-down Alpine Linux container via `docker compose` or `podman-compose`.
+- **Crush** (`crush-linux`), **OpenCode**, or **Pi** inside an isolated container via `docker compose` or `podman-compose`.
 
 ![Sample smolagent session running Crush inside a smolBSD microVM](assets/smolagent-session.png)
 
@@ -55,19 +55,21 @@ Pass extra arguments to the agent after `--`:
 ./bin/smolagent run --agent pi . -- --help
 ```
 
-Container hardening applied by `compose.yml`:
+Container settings in `compose.yml`:
 
 - Non-root user (`agent` / `node`, UID 1000)
 - Read-only root filesystem (`read_only: true`) with a bounded `nosuid,nodev` `/tmp` tmpfs
 - All Linux capabilities dropped (`cap_drop: [ALL]`) and `no-new-privileges:true`
 - PID, CPU, and memory limits (`pids_limit: 256`, `SMOLAGENT_CPUS`, `SMOLAGENT_MEM`)
-- Only the target working directory is bind-mounted at `/workspace`
-- Per-project isolated named volumes for agent state (`smolagent_<project-hash>_*`)
+- The target working directory is bind-mounted read-write at `/workspace`
+- Per-project named volumes for agent state (`smolagent_<project-hash>_*`)
 - Read-only `/home/node/.pi/agent/extensions` and `/home/node/.pi/agent/settings.json` for Pi
 - Host proxy access via `host.docker.internal` by default (`WAARN_BASE_URL=http://host.docker.internal:4000/v1`), or any remote proxy URL via `--waarn-url` / `WAARN_BASE_URL`
 - OpenCode system config mounted read-only at `/etc/opencode/opencode.json` so container `waarn` routing takes precedence over project-level `127.0.0.1` URLs
 - Crush container system config mounted read-only at `/etc/crush/crush.json` with `waarn` wired to `$WAARN_BASE_URL` and `$WAARN_API_KEY` and `data_directory` stored in `/home/agent/.local/share/crush/workspace`
-- Only `WAARN_API_KEY` is forwarded by default; opt in to additional host variables with `--pass-env KEY`
+- `TERM`, `COLORTERM`, `WAARN_BASE_URL`, and `WAARN_API_KEY` are forwarded by default; opt in to additional host variables with `--pass-env KEY`
+
+Container agents can modify the mounted project on the host and access the network, including the configured proxy.
 
 Override the container runtime with `--runtime docker` or `--runtime podman` (or `SMOLAGENT_RUNTIME`). Override the OpenCode or Crush container config file with `--config /path/to/config.json` or the `waarn` URL with `--waarn-url https://your-waarn-host/v1`. Crush loads project settings after the container config. If your project sets `providers.waarn.base_url`, use `$WAARN_BASE_URL` there to honor `--waarn-url` and the container default.
 
@@ -87,8 +89,8 @@ The project directory is mounted writable at `/mnt`, so changes made inside the 
 ## Files
 
 - `cmd/smolagent/`, `internal/`: Go CLI orchestrator (`setup`, `run`, `list`) for both microVM and container agents.
-- `compose.yml`: Locked-down Docker Compose and Podman Compose definitions for `crush`, `opencode`, and `pi`.
-- `containers/Dockerfile.crush`, `containers/Dockerfile.opencode`, `containers/Dockerfile.pi`: Minimalist Alpine Linux images for Crush, OpenCode, and Pi.
+- `compose.yml`: Isolated container definitions for `crush`, `opencode`, and `pi` using Docker Compose or Podman Compose.
+- `containers/Dockerfile.crush`, `containers/Dockerfile.opencode`, `containers/Dockerfile.pi`: Container images for Crush, OpenCode, and Pi.
 - `containers/config/crush.json`: Default Crush container system config mounted at `/etc/crush/crush.json`, pointing `waarn` at `$WAARN_BASE_URL` and `$WAARN_API_KEY` and storing session data inside the per-project named volume.
 - `containers/config/opencode.json`: Default OpenCode system config mounted at `/etc/opencode/opencode.json`, pointing `waarn` at `{env:WAARN_BASE_URL}` (defaults to `http://host.docker.internal:4000/v1`).
 - `containers/config/pi-extensions/waarn.js`, `containers/config/pi-settings.json`: Default Pi provider extension and settings configuring `waarn` via `WAARN_BASE_URL` and `WAARN_API_KEY` automatically on startup.
