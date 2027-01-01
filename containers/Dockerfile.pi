@@ -1,0 +1,16 @@
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+
+RUN apk add --no-cache bash ca-certificates git ripgrep \
+    && npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.12.0 \
+    && npm cache clean --force \
+    && mkdir -p /home/node/.pi/agent/extensions /workspace \
+    && chown -R node:node /home/node/.pi /workspace
+
+ENV HOME=/home/node
+ENV PI_SKIP_VERSION_CHECK=1
+ENV PI_TELEMETRY=0
+
+USER node
+WORKDIR /workspace
+
+ENTRYPOINT ["pi"]

@@ -1,12 +1,18 @@
 #!/bin/sh
 
-case ${SMOLAGENT_SIZE_FILE:-} in
-	*/*) exit 0 ;;
-	.smolagent-size.?*) ;;
-	*) exit 0 ;;
-esac
+[ "${SMOLAGENT_RESIZE_SHARE:-}" = 1 ] || exit 0
 
-size_file=/mnt/$SMOLAGENT_SIZE_FILE
+mount_dir=/var/run/smolagent-resize
+size_file=${mount_dir}/size
+
+if ! mount | grep -q " ${mount_dir} "; then
+	mkdir -p "${mount_dir}" || exit 0
+	if [ ! -e /dev/vio9p1 ] && [ -f /etc/MAKEDEV ]; then
+		(cd /dev && sh /etc/MAKEDEV vio9p1) >/dev/null 2>&1 || exit 0
+	fi
+	mount_9p -cu -o ro /dev/vio9p1 "${mount_dir}" >/dev/null 2>&1 || exit 0
+fi
+
 last=
 fast=0
 while :; do

@@ -3,6 +3,7 @@ set -e
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SMOLBSD_DIR="${SCRIPT_DIR}/smolBSD"
+SMOLBSD_COMMIT="13c2b61e60918c3dbaf1c47fae78f26661026ccb"
 
 OS=$(uname -s)
 case "$OS" in
@@ -39,8 +40,12 @@ NetBSD)
 esac
 
 if [ ! -d "${SMOLBSD_DIR}/.git" ]; then
-	echo "Cloning smolBSD into ${SMOLBSD_DIR}..."
-	git clone --depth 1 https://github.com/NetBSDfr/smolBSD.git "${SMOLBSD_DIR}"
+	echo "Cloning smolBSD (${SMOLBSD_COMMIT}) into ${SMOLBSD_DIR}..."
+	mkdir -p "${SMOLBSD_DIR}"
+	git -C "${SMOLBSD_DIR}" init -q
+	git -C "${SMOLBSD_DIR}" remote add origin https://github.com/NetBSDfr/smolBSD.git
+	git -C "${SMOLBSD_DIR}" fetch --depth 1 origin "${SMOLBSD_COMMIT}"
+	git -C "${SMOLBSD_DIR}" checkout -q FETCH_HEAD
 fi
 
 SHUTDOWN_TMP=
@@ -70,6 +75,7 @@ evbarm*) poweroff -lnq ;;
 *) reboot -lnq ;;
 esac
 EOF
+	chmod 644 "${SHUTDOWN_TMP}"
 	mv "${SHUTDOWN_TMP}" "${SHUTDOWN_SCRIPT}"
 	SHUTDOWN_TMP=
 fi
@@ -92,14 +98,14 @@ awk '
 	{ print }
 	$0 == "INCLUDE smolerfiles/agent.inc" {
 		print "USER root"
-		print "RUN echo '\''if [ -n \"\\${SMOLAGENT_SIZE_FILE:-}\" ] && [ -r /var/qemufwcfg/opt/org.smolbsd.file.resize_helper ]; then /bin/sh /var/qemufwcfg/opt/org.smolbsd.file.resize_helper 3</dev/console </dev/null >/dev/null 2>&1 & fi'\'' >>/etc/rc.local"
+		print "RUN echo '\''if [ \"${SMOLAGENT_RESIZE_SHARE:-}\" = 1 ] && [ -r /var/qemufwcfg/opt/org.smolbsd.file.resize_helper ]; then /bin/sh /var/qemufwcfg/opt/org.smolbsd.file.resize_helper 3</dev/console </dev/null >/dev/null 2>&1 & fi'\'' >>/etc/rc.local"
 		print "USER crush"
 		print "RUN echo '\''set -as terminal-features \",tmux-256color:sync:RGB\"'\'' >>.tmux.conf"
 		agent = 1
 	}
 	$0 == "INCLUDE smolerfiles/agent-launch.inc" {
 		print "RUN sed -i.bak '\''/^[[:space:]]*chown -R crush /d'\'' cmd.sh && ! cmp -s cmd.sh cmd.sh.bak && ! grep -q '\''chown -R crush '\'' cmd.sh && rm cmd.sh.bak"
-		print "RUN sed -i.bak '\''s|^[[:space:]]*crush$|crush --cwd /mnt --data-dir /home/crush/.local/share/crush/mnt|'\'' .profile && ! cmp -s .profile .profile.bak && grep -q -- '\''--cwd /mnt --data-dir /home/crush/.local/share/crush/mnt'\'' .profile && rm .profile.bak"
+		print "RUN sed -i.bak '\''s|^[[:space:]]*crush$|if [ -z \"${WAARN_API_KEY:-}\" ] \\&\\& [ -r /var/qemufwcfg/opt/org.smolbsd.file.waarn_api_key ]; then IFS= read -r WAARN_API_KEY </var/qemufwcfg/opt/org.smolbsd.file.waarn_api_key; export WAARN_API_KEY; fi; crush --cwd /mnt --data-dir /home/crush/.local/share/crush/mnt|'\'' .profile && ! cmp -s .profile .profile.bak && grep -q -- '\''--cwd /mnt --data-dir /home/crush/.local/share/crush/mnt'\'' .profile && rm .profile.bak"
 		launch = 1
 	}
 	END { if (!files || !target || !agent || !launch) exit 1 }

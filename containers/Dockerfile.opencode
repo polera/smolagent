@@ -1,0 +1,27 @@
+FROM ghcr.io/anomalyco/opencode:2.7.0@sha256:eec89022e4457f0d8039f279ac30a12724c705a78f5d24ed57cbca2db0d7739c AS opencode
+
+FROM alpine:3.21@sha256:e77b401c86e6d0651b12ca45dea812bdf6ffca3b6e16662b7c116180e56ec9f7
+
+RUN apk add --no-cache bash ca-certificates git libgcc libstdc++ ripgrep \
+    && addgroup -g 1000 agent \
+    && adduser -D -u 1000 -G agent -h /home/agent -s /bin/bash agent \
+    && mkdir -p /etc/opencode \
+        /home/agent/.config/opencode \
+        /home/agent/.local/share/opencode \
+        /home/agent/.local/state/opencode \
+        /home/agent/.cache/opencode \
+        /workspace \
+    && chown -R agent:agent /home/agent /workspace
+
+COPY --from=opencode /usr/local/bin/opencode /usr/local/bin/opencode
+
+ENV HOME=/home/agent
+ENV XDG_CONFIG_HOME=/home/agent/.config
+ENV XDG_DATA_HOME=/home/agent/.local/share
+ENV XDG_STATE_HOME=/home/agent/.local/state
+ENV XDG_CACHE_HOME=/home/agent/.cache
+
+USER agent
+WORKDIR /workspace
+
+ENTRYPOINT ["opencode"]

@@ -1,0 +1,78 @@
+services:
+  opencode:
+    build:
+      context: .
+      dockerfile: containers/Dockerfile.opencode
+    image: smolagent-opencode:latest
+    stdin_open: true
+    tty: true
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: ${SMOLAGENT_MEM:-1024}m
+    cpus: ${SMOLAGENT_CPUS:-2}
+    working_dir: /workspace
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "${SMOLAGENT_PROJECT_DIR:-.}:/workspace:rw"
+      - opencode_config:/home/agent/.config/opencode
+      - "${SMOLAGENT_OPENCODE_CONFIG:-./containers/config/opencode.json}:/etc/opencode/opencode.json:ro"
+      - opencode_data:/home/agent/.local/share/opencode
+      - opencode_state:/home/agent/.local/state/opencode
+      - opencode_cache:/home/agent/.cache/opencode
+    environment:
+      - TERM=${TERM:-xterm-256color}
+      - COLORTERM=${COLORTERM:-truecolor}
+      - WAARN_BASE_URL=${WAARN_BASE_URL:-http://host.docker.internal:4000/v1}
+      - WAARN_API_KEY=${WAARN_API_KEY:-}
+
+  pi:
+    build:
+      context: .
+      dockerfile: containers/Dockerfile.pi
+    image: smolagent-pi:latest
+    stdin_open: true
+    tty: true
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: ${SMOLAGENT_MEM:-1024}m
+    cpus: ${SMOLAGENT_CPUS:-2}
+    working_dir: /workspace
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "${SMOLAGENT_PROJECT_DIR:-.}:/workspace:rw"
+      - pi_data:/home/node/.pi/agent
+      - "./containers/config/pi-extensions:/home/node/.pi/agent/extensions:ro"
+      - "./containers/config/pi-settings.json:/home/node/.pi/agent/settings.json:ro"
+    environment:
+      - TERM=${TERM:-xterm-256color}
+      - COLORTERM=${COLORTERM:-truecolor}
+      - WAARN_BASE_URL=${WAARN_BASE_URL:-http://host.docker.internal:4000/v1}
+      - WAARN_API_KEY=${WAARN_API_KEY:-}
+
+volumes:
+  opencode_config:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_opencode_config
+  opencode_data:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_opencode_data
+  opencode_state:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_opencode_state
+  opencode_cache:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_opencode_cache
+  pi_data:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_pi_data
