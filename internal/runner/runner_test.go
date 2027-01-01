@@ -29,6 +29,7 @@ func setupTestRepo(t *testing.T) string {
 		"setup.sh",
 		"run.sh",
 		"containers/config/opencode.json",
+		"containers/config/crush.json",
 	} {
 		full := filepath.Join(repo, rel)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -171,6 +172,100 @@ func TestRunContainerFiltersSecretsMountsProjectAndPassesOptInEnv(t *testing.T) 
 	}
 	if envMap["WAARN_BASE_URL"] != "https://waarn.example.com/v1" {
 		t.Fatalf("WAARN_BASE_URL = %q, want https://waarn.example.com/v1", envMap["WAARN_BASE_URL"])
+	}
+}
+
+func TestSetupAndRunCrushLinuxContainer(t *testing.T) {
+	repo := setupTestRepo(t)
+	project := t.TempDir()
+	customConfig := filepath.Join(t.TempDir(), "custom-crush.json")
+	if err := os.WriteFile(customConfig, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var calls []recordedCall
+	r := &runner.Runner{
+		RepoDir: repo,
+		Detector: &compose.Detector{
+			LookPath: func(file string) (string, error) {
+				if file == "podman-compose" {
+					return "/usr/local/bin/podman-compose", nil
+				}
+				return "", os.ErrNotExist
+			},
+			Check: func(context.Context, string, ...string) error { return os.ErrNotExist },
+		},
+		HostEnv: func() []string {
+			return []string{
+				"PATH=/usr/bin",
+				"WAARN_API_KEY=secret",
+				"OSC7577_TOKEN=must-not-leak",
+			}
+		},
+		Exec: func(_ context.Context, dir string, env []string, name string, args ...string) error {
+			calls = append(calls, recordedCall{dir: dir, env: env, name: name, args: args})
+			return nil
+		},
+	}
+
+	spec, err := agent.Parse("crush-linux")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.Setup(context.Background(), runner.SetupOptions{
+		Agent:   spec,
+		Runtime: compose.RuntimeAuto,
+	}); err != nil {
+		t.Fatalf("Setup crush-linux returned error: %v", err)
+	}
+
+	if len(calls) != 1 {
+		t.Fatalf("expected 1 setup call, got %d", len(calls))
+	}
+	wantBuildArgs := []string{"-f", filepath.Join(repo, "compose.yml"), "build", "crush"}
+	if !reflect.DeepEqual(calls[0].args, wantBuildArgs) {
+		t.Fatalf("setup args = %v, want %v", calls[0].args, wantBuildArgs)
+	}
+	setupEnv := envSliceToMap(calls[0].env)
+	wantDefaultCrushCfg := filepath.Join(repo, "containers", "config", "crush.json")
+	if setupEnv["SMOLAGENT_CRUSH_CONFIG"] != wantDefaultCrushCfg {
+		t.Fatalf("setup SMOLAGENT_CRUSH_CONFIG = %q, want %q", setupEnv["SMOLAGENT_CRUSH_CONFIG"], wantDefaultCrushCfg)
+	}
+
+	if err := r.Run(context.Background(), runner.RunOptions{
+		Agent:      spec,
+		Runtime:    compose.RuntimeAuto,
+		ProjectDir: project,
+		ConfigPath: customConfig,
+		ExtraArgs:  []string{"--version"},
+	}); err != nil {
+		t.Fatalf("Run crush-linux returned error: %v", err)
+	}
+
+	if len(calls) != 2 {
+		t.Fatalf("expected 2 calls total, got %d", len(calls))
+	}
+	runCall := calls[1]
+	wantRunArgs := []string{"--in-pod", "false", "-f", filepath.Join(repo, "compose.yml"), "run", "--rm", "crush", "--version"}
+	if !reflect.DeepEqual(runCall.args, wantRunArgs) {
+		t.Fatalf("run args = %v, want %v", runCall.args, wantRunArgs)
+	}
+	runEnv := envSliceToMap(runCall.env)
+	if _, leaked := runEnv["OSC7577_TOKEN"]; leaked {
+		t.Fatal("OSC7577_TOKEN must not be forwarded to container")
+	}
+	if runEnv["SMOLAGENT_CRUSH_CONFIG"] != customConfig {
+		t.Fatalf("SMOLAGENT_CRUSH_CONFIG = %q, want %q", runEnv["SMOLAGENT_CRUSH_CONFIG"], customConfig)
+	}
+	if runEnv["SMOLAGENT_OPENCODE_CONFIG"] != filepath.Join(repo, "containers", "config", "opencode.json") {
+		t.Fatalf("unexpected SMOLAGENT_OPENCODE_CONFIG = %q", runEnv["SMOLAGENT_OPENCODE_CONFIG"])
+	}
+	if runEnv["SMOLAGENT_PROJECT_DIR"] != project {
+		t.Fatalf("SMOLAGENT_PROJECT_DIR = %q, want %q", runEnv["SMOLAGENT_PROJECT_DIR"], project)
+	}
+	if runEnv["WAARN_API_KEY"] != "secret" {
+		t.Fatal("WAARN_API_KEY was not preserved")
 	}
 }
 

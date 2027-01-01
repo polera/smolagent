@@ -124,6 +124,7 @@ func (r *Runner) Setup(ctx context.Context, opts SetupOptions) error {
 			"SMOLAGENT_PROJECT_DIR":     r.RepoDir,
 			"SMOLAGENT_PROJECT_ID":      "build",
 			"SMOLAGENT_OPENCODE_CONFIG": filepath.Join(r.RepoDir, "containers", "config", "opencode.json"),
+			"SMOLAGENT_CRUSH_CONFIG":    filepath.Join(r.RepoDir, "containers", "config", "crush.json"),
 			"SMOLAGENT_MEM":             "1024",
 			"SMOLAGENT_CPUS":            "2",
 		}
@@ -142,8 +143,8 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) error {
 	if opts.MemMB < 0 {
 		return fmt.Errorf("mem must be a positive integer: %d", opts.MemMB)
 	}
-	if opts.ConfigPath != "" && opts.Agent.Name != "opencode" {
-		return fmt.Errorf("--config is only supported for the opencode agent")
+	if opts.ConfigPath != "" && opts.Agent.Name != "opencode" && opts.Agent.Name != "crush-linux" {
+		return fmt.Errorf("--config is only supported for opencode and crush-linux agents")
 	}
 	if strings.TrimSpace(opts.WaarnURL) != "" && opts.Agent.Kind != agent.KindContainer {
 		return fmt.Errorf("--waarn-url is only supported for container agents")
@@ -206,11 +207,10 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) error {
 			overrides["WAARN_BASE_URL"] = strings.TrimSpace(opts.WaarnURL)
 		}
 
-		configPath := opts.ConfigPath
-		if configPath == "" {
-			configPath = filepath.Join(r.RepoDir, "containers", "config", "opencode.json")
-		} else {
-			absCfg, err := filepath.Abs(configPath)
+		overrides["SMOLAGENT_OPENCODE_CONFIG"] = filepath.Join(r.RepoDir, "containers", "config", "opencode.json")
+		overrides["SMOLAGENT_CRUSH_CONFIG"] = filepath.Join(r.RepoDir, "containers", "config", "crush.json")
+		if opts.ConfigPath != "" {
+			absCfg, err := filepath.Abs(opts.ConfigPath)
 			if err != nil {
 				return fmt.Errorf("invalid config path: %w", err)
 			}
@@ -221,9 +221,13 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) error {
 			if info.IsDir() {
 				return fmt.Errorf("config path is a directory: %s", absCfg)
 			}
-			configPath = absCfg
+			switch opts.Agent.Name {
+			case "opencode":
+				overrides["SMOLAGENT_OPENCODE_CONFIG"] = absCfg
+			case "crush-linux":
+				overrides["SMOLAGENT_CRUSH_CONFIG"] = absCfg
+			}
 		}
-		overrides["SMOLAGENT_OPENCODE_CONFIG"] = configPath
 
 		composeFiles := []string{composeFile}
 		if len(passEnvKeys) > 0 {

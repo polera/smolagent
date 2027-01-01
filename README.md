@@ -3,7 +3,7 @@
 Isolated environments for running terminal AI coding agents against a local project directory:
 
 - **Crush** inside a lightweight [smolBSD](https://github.com/NetBSDfr/smolBSD) (NetBSD) microVM.
-- **OpenCode** or **Pi** inside a locked-down Alpine Linux container via `docker compose` or `podman-compose`.
+- **Crush** (`crush-linux`), **OpenCode**, or **Pi** inside a locked-down Alpine Linux container via `docker compose` or `podman-compose`.
 
 ![Sample smolagent session running Crush inside a smolBSD microVM](assets/smolagent-session.png)
 
@@ -21,13 +21,15 @@ List supported agents and isolation backends:
 ./bin/smolagent list
 ```
 
-### OpenCode or Pi (Linux container)
+### Crush, OpenCode, or Pi (Linux container)
 
 Requires Docker Compose (`docker compose` / `docker-compose`) or Podman Compose (`podman-compose` / `podman compose`).
 
 Build the container image for your chosen agent:
 
 ```sh
+./bin/smolagent setup crush-linux
+# or
 ./bin/smolagent setup opencode
 # or
 ./bin/smolagent setup pi
@@ -36,16 +38,19 @@ Build the container image for your chosen agent:
 Run the agent against a project directory (defaults to the current working directory):
 
 ```sh
+./bin/smolagent run --agent crush-linux /path/to/your/project
+# or
 ./bin/smolagent run --agent opencode /path/to/your/project
 # or
 ./bin/smolagent run --agent pi /path/to/your/project
 ```
 
-Running `./bin/smolagent setup` or `./bin/smolagent run` without `--agent` in an interactive terminal prompts you to choose between `crush`, `opencode`, and `pi`.
+Running `./bin/smolagent setup` or `./bin/smolagent run` without `--agent` in an interactive terminal prompts you to choose between `crush`, `opencode`, `pi`, and `crush-linux`.
 
 Pass extra arguments to the agent after `--`:
 
 ```sh
+./bin/smolagent run --agent crush-linux . -- --version
 ./bin/smolagent run --agent opencode . -- --version
 ./bin/smolagent run --agent pi . -- --help
 ```
@@ -61,9 +66,10 @@ Container hardening applied by `compose.yml`:
 - Read-only `/home/node/.pi/agent/extensions` and `/home/node/.pi/agent/settings.json` for Pi
 - Host proxy access via `host.docker.internal` by default (`WAARN_BASE_URL=http://host.docker.internal:4000/v1`), or any remote proxy URL via `--waarn-url` / `WAARN_BASE_URL`
 - OpenCode system config mounted read-only at `/etc/opencode/opencode.json` so container `waarn` routing takes precedence over project-level `127.0.0.1` URLs
+- Crush container system config mounted read-only at `/etc/crush/crush.json` with `waarn` wired to `$WAARN_BASE_URL` and `$WAARN_API_KEY` and `data_directory` stored in `/home/agent/.local/share/crush/workspace`
 - Only `WAARN_API_KEY` is forwarded by default; opt in to additional host variables with `--pass-env KEY`
 
-Override the container runtime with `--runtime docker` or `--runtime podman` (or `SMOLAGENT_RUNTIME`). Override the OpenCode config file with `--config /path/to/opencode.json` or the `waarn` URL with `--waarn-url https://your-waarn-host/v1`.
+Override the container runtime with `--runtime docker` or `--runtime podman` (or `SMOLAGENT_RUNTIME`). Override the OpenCode or Crush container config file with `--config /path/to/config.json` or the `waarn` URL with `--waarn-url https://your-waarn-host/v1`. Crush loads project settings after the container config. If your project sets `providers.waarn.base_url`, use `$WAARN_BASE_URL` there to honor `--waarn-url` and the container default.
 
 ### Crush (smolBSD microVM)
 
@@ -81,27 +87,28 @@ The project directory is mounted writable at `/mnt`, so changes made inside the 
 ## Files
 
 - `cmd/smolagent/`, `internal/`: Go CLI orchestrator (`setup`, `run`, `list`) for both microVM and container agents.
-- `compose.yml`: Locked-down Docker Compose and Podman Compose definitions for `opencode` and `pi`.
-- `containers/Dockerfile.opencode`, `containers/Dockerfile.pi`: Minimalist Alpine Linux images for OpenCode and Pi.
+- `compose.yml`: Locked-down Docker Compose and Podman Compose definitions for `crush`, `opencode`, and `pi`.
+- `containers/Dockerfile.crush`, `containers/Dockerfile.opencode`, `containers/Dockerfile.pi`: Minimalist Alpine Linux images for Crush, OpenCode, and Pi.
+- `containers/config/crush.json`: Default Crush container system config mounted at `/etc/crush/crush.json`, pointing `waarn` at `$WAARN_BASE_URL` and `$WAARN_API_KEY` and storing session data inside the per-project named volume.
 - `containers/config/opencode.json`: Default OpenCode system config mounted at `/etc/opencode/opencode.json`, pointing `waarn` at `{env:WAARN_BASE_URL}` (defaults to `http://host.docker.internal:4000/v1`).
 - `containers/config/pi-extensions/waarn.js`, `containers/config/pi-settings.json`: Default Pi provider extension and settings configuring `waarn` via `WAARN_BASE_URL` and `WAARN_API_KEY` automatically on startup.
-- `Makefile`: Targets for `build`, `test`, `vet`, `check`, `setup-crush`, `setup-opencode`, `setup-pi`, and `clean`.
+- `Makefile`: Targets for `build`, `test`, `vet`, `check`, `setup-crush`, `setup-crush-linux`, `setup-opencode`, `setup-pi`, and `clean`.
 - `setup.sh`: Installs host prerequisites (`brew` on macOS, `apt-get` on Debian/Ubuntu), clones `smolBSD`, and builds `crush-<arch>:latest`.
 - `run.sh`: Launches the `crush` microVM with a host directory mounted at `/mnt` and `crush.json` injected via `fw_cfg`.
 - `serial-resize.sh`: Guest helper that syncs `/dev/console` dimensions from `.smolagent-size.*`.
 - `rex-resize.lua`: Rex `rex do` listener that forwards `terminal.size_changed` events to `.smolagent-size.*`.
-- `crush.json`: Default `crush` config pointing `waarn` at `http://10.0.2.2:4000/v1` (QEMU user-mode networking's gateway to host `127.0.0.1:4000`).
+- `vm/crush.json`: Default microVM Crush config pointing `waarn` at `http://10.0.2.2:4000/v1` (QEMU user-mode networking's gateway to host `127.0.0.1:4000`).
 
 ## Runtime Options
 
 | Option / Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `SMOLAGENT_AGENT` / `--agent`, `-a` | interactive prompt | Agent to setup or run (`crush`, `opencode`, `pi`) |
+| `SMOLAGENT_AGENT` / `--agent`, `-a` | interactive prompt | Agent to setup or run (`crush`, `opencode`, `pi`, `crush-linux`) |
 | `SMOLAGENT_RUNTIME` / `--runtime`, `-r` | `auto` | Container compose runtime (`auto`, `docker`, `podman`) |
 | `SMOLAGENT_HOME` | auto-detected | Path to the `smolagent` repository when running from another directory |
 | `SMOLAGENT_CPUS` / `-c <n>` | `2` | CPU limit for QEMU or container |
 | `SMOLAGENT_MEM` / `-m <mb>` | `1024` | Memory limit in MB for QEMU or container |
-| `--config <path>` | bundled `containers/config/opencode.json` | Custom read-only `opencode.json` mounted into `/etc/opencode/opencode.json` |
+| `--config <path>` | bundled `containers/config/opencode.json` or `containers/config/crush.json` | Custom read-only config mounted into `/etc/opencode/opencode.json` or `/etc/crush/crush.json` |
 | `WAARN_BASE_URL` / `--waarn-url <url>` | `http://host.docker.internal:4000/v1` | `waarn` proxy base URL for containers (local host machine by default, or any remote host URL) |
 | `SMOLAGENT_RESIZE` | `1` | Set to `0` to disable automatic serial console resizing for `crush` |
 | `SMOLAGENT_REX` | `auto` | Set to `0` to disable Rex terminal integration, or `1` to require Rex env vars and the `rex` CLI |
@@ -122,14 +129,14 @@ When targeting the current directory, omit the path (`SMOLAGENT_CPUS=4 SMOLAGENT
 On launch, `run.sh` injects a `crush.json` into the microVM via QEMU `fw_cfg`, installing it at `/home/crush/.config/crush/crush.json`. It selects the config in this order:
 
 1. Host `~/.config/crush/crush.json`, if it exists.
-2. Bundled `crush.json` from this repo.
+2. Bundled `vm/crush.json` from this repo.
 3. Project-level settings inside `/mnt`, which override the guest's global config.
 
 The bundled `crush.json` defaults to `yolo` mode. Keep API keys in `WAARN_API_KEY` on the host instead of writing them into `crush.json`; the bundled config references `$WAARN_API_KEY`, and `run.sh` forwards it to the VM.
 
 ### Proxy setup
 
-Edit whichever `crush.json` `run.sh` injects (`~/.config/crush/crush.json` if present, otherwise `crush.json` in this repo). Set `providers.waarn.base_url` to your proxy's OpenAI-compatible base URL, including any path prefix and `/v1`. For example, a host proxy on port `8080` serving `/custom/v1` uses:
+Edit whichever `crush.json` `run.sh` injects (`~/.config/crush/crush.json` if present, otherwise `vm/crush.json` in this repo). Set `providers.waarn.base_url` to your proxy's OpenAI-compatible base URL, including any path prefix and `/v1`. For example, a host proxy on port `8080` serving `/custom/v1` uses:
 
 ```json
 "base_url": "http://10.0.2.2:8080/custom/v1"
