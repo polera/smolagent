@@ -2,4 +2,7 @@
 .smolagent-size*
 .crush
 smolBSD/
-opencode*
+/opencode*
+/bin/
+*_PLAN.md
+.idea
