@@ -107,7 +107,7 @@ func TestListCommand(t *testing.T) {
 		t.Fatalf("Execute failed: %v", err)
 	}
 	output := out.String()
-	for _, name := range []string{"crush", "opencode", "pi"} {
+	for _, name := range []string{"crush", "opencode", "pi", "crush-linux"} {
 		if !strings.Contains(output, name) {
 			t.Fatalf("list output missing %q: %s", name, output)
 		}

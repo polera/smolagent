@@ -37,6 +37,12 @@ var registry = []Spec{
 		Service:     "pi",
 		Description: "Pi coding agent in a locked-down Alpine Linux container",
 	},
+	{
+		Name:        "crush-linux",
+		Kind:        KindContainer,
+		Service:     "crush",
+		Description: "Crush coding agent in a locked-down Alpine Linux container",
+	},
 }
 
 func All() []Spec {

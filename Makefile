@@ -1,7 +1,7 @@
 BINARY := bin/smolagent
 GOBIN := $(shell go env GOPATH)/bin
 
-.PHONY: build test vet check clean setup-crush setup-opencode setup-pi checks staticcheck osv-scanner gosec install-tools
+.PHONY: build test vet check clean setup-crush setup-crush-linux setup-opencode setup-pi checks staticcheck osv-scanner gosec install-tools
 
 build:
 	go build -o $(BINARY) ./cmd/smolagent
@@ -17,6 +17,9 @@ check: vet test
 
 setup-crush: build
 	./$(BINARY) setup crush
+
+setup-crush-linux: build
+	./$(BINARY) setup crush-linux
 
 setup-opencode: build
 	./$(BINARY) setup opencode

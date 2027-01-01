@@ -1,4 +1,38 @@
 services:
+  crush:
+    build:
+      context: .
+      dockerfile: containers/Dockerfile.crush
+    image: smolagent-crush:latest
+    stdin_open: true
+    tty: true
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: ${SMOLAGENT_MEM:-1024}m
+    cpus: ${SMOLAGENT_CPUS:-2}
+    working_dir: /workspace
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "${SMOLAGENT_PROJECT_DIR:-.}:/workspace:rw"
+      - crush_config:/home/agent/.config/crush
+      - "${SMOLAGENT_CRUSH_CONFIG:-./containers/config/crush.json}:/etc/crush/crush.json:ro"
+      - crush_data:/home/agent/.local/share/crush
+      - crush_state:/home/agent/.local/state/crush
+      - crush_cache:/home/agent/.cache/crush
+    environment:
+      - TERM=${TERM:-xterm-256color}
+      - COLORTERM=${COLORTERM:-truecolor}
+      - WAARN_BASE_URL=${WAARN_BASE_URL:-http://host.docker.internal:4000/v1}
+      - WAARN_API_KEY=${WAARN_API_KEY:-}
+
   opencode:
     build:
       context: .
@@ -66,6 +100,14 @@ services:
       - WAARN_API_KEY=${WAARN_API_KEY:-}
 
 volumes:
+  crush_config:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_crush_config
+  crush_data:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_crush_data
+  crush_state:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_crush_state
+  crush_cache:
+    name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_crush_cache
   opencode_config:
     name: smolagent_${SMOLAGENT_PROJECT_ID:-default}_opencode_config
   opencode_data:

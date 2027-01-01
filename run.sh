@@ -120,7 +120,7 @@ validate_fw_files_list() {
 	done
 }
 
-CRUSH_CONFIG="${SCRIPT_DIR}/crush.json"
+CRUSH_CONFIG="${SCRIPT_DIR}/vm/crush.json"
 if [ -n "${HOME:-}" ] && [ -f "${HOME}/.config/crush/crush.json" ]; then
 	CRUSH_CONFIG="${HOME}/.config/crush/crush.json"
 fi

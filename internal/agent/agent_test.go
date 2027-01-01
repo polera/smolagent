@@ -17,6 +17,8 @@ func TestParse(t *testing.T) {
 		{input: "CRUSH", want: "crush", kind: agent.KindMicroVM},
 		{input: " opencode ", want: "opencode", kind: agent.KindContainer},
 		{input: "pi", want: "pi", kind: agent.KindContainer},
+		{input: "crush-linux", want: "crush-linux", kind: agent.KindContainer},
+		{input: "CRUSH-LINUX", want: "crush-linux", kind: agent.KindContainer},
 		{input: "", wantErr: true},
 		{input: "unknown", wantErr: true},
 	}

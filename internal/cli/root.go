@@ -117,7 +117,7 @@ func newSetupCmd(deps Deps) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&agentFlag, "agent", "a", "", "Agent to setup (crush, opencode, pi)")
+	cmd.Flags().StringVarP(&agentFlag, "agent", "a", "", "Agent to setup ("+strings.Join(agent.ValidNames(), ", ")+")")
 	cmd.Flags().StringVarP(&runtimeFlag, "runtime", "r", "", "Container runtime (auto, docker, podman)")
 	return cmd
 }
@@ -217,9 +217,9 @@ func newRunCmd(deps Deps) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&agentFlag, "agent", "a", "", "Agent to run (crush, opencode, pi)")
+	cmd.Flags().StringVarP(&agentFlag, "agent", "a", "", "Agent to run ("+strings.Join(agent.ValidNames(), ", ")+")")
 	cmd.Flags().StringVarP(&runtimeFlag, "runtime", "r", "", "Container runtime (auto, docker, podman)")
-	cmd.Flags().StringVar(&configFlag, "config", "", "Custom opencode.json config path")
+	cmd.Flags().StringVar(&configFlag, "config", "", "Custom config path (opencode.json or crush.json)")
 	cmd.Flags().StringVar(&waarnURLFlag, "waarn-url", "", "Override waarn proxy base URL for containers")
 	cmd.Flags().StringSliceVar(&passEnvFlag, "pass-env", nil, "Additional host environment variable names to forward into containers")
 	cmd.Flags().IntVarP(&cpusFlag, "cpus", "c", 0, "CPU limit")

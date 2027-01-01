@@ -1,0 +1,44 @@
+FROM alpine:3.21@sha256:e77b401c86e6d0651b12ca45dea812bdf6ffca3b6e16662b7c116180e56ec9f7 AS crush
+
+ARG CRUSH_VERSION=1.2.1
+ARG CRUSH_SHA256_X86_64=08ce8cb885c354d0a6585b48e6cfc188229b192efe31547581cd55a3827908f3
+ARG CRUSH_SHA256_ARM64=988af6b6c4919405dd599a90b8c7abe51bfc1466cb4cc2fa5589dc43d1055207
+
+RUN apk add --no-cache ca-certificates curl tar \
+    && case "$(uname -m)" in \
+        x86_64) ARCH=x86_64; SHA256="${CRUSH_SHA256_X86_64}" ;; \
+        aarch64|arm64) ARCH=arm64; SHA256="${CRUSH_SHA256_ARM64}" ;; \
+        *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac \
+    && TARBALL="crush_${CRUSH_VERSION}_Linux_${ARCH}.tar.gz" \
+    && curl -fsSL -o "/tmp/${TARBALL}" "https://github.com/charmbracelet/crush/releases/download/v${CRUSH_VERSION}/${TARBALL}" \
+    && echo "${SHA256}  /tmp/${TARBALL}" | sha256sum -c - \
+    && tar -xzf "/tmp/${TARBALL}" -C /usr/local/bin --strip-components=1 "crush_${CRUSH_VERSION}_Linux_${ARCH}/crush" \
+    && chmod 0755 /usr/local/bin/crush \
+    && rm "/tmp/${TARBALL}"
+
+FROM alpine:3.21@sha256:e77b401c86e6d0651b12ca45dea812bdf6ffca3b6e16662b7c116180e56ec9f7
+
+RUN apk add --no-cache bash ca-certificates git ripgrep \
+    && addgroup -g 1000 agent \
+    && adduser -D -u 1000 -G agent -h /home/agent -s /bin/bash agent \
+    && mkdir -p /etc/crush \
+        /home/agent/.config/crush \
+        /home/agent/.local/share/crush \
+        /home/agent/.local/state/crush \
+        /home/agent/.cache/crush \
+        /workspace \
+    && chown -R agent:agent /home/agent /workspace
+
+COPY --from=crush /usr/local/bin/crush /usr/local/bin/crush
+
+ENV HOME=/home/agent
+ENV XDG_CONFIG_HOME=/home/agent/.config
+ENV XDG_DATA_HOME=/home/agent/.local/share
+ENV XDG_STATE_HOME=/home/agent/.local/state
+ENV XDG_CACHE_HOME=/home/agent/.cache
+
+USER agent
+WORKDIR /workspace
+
+ENTRYPOINT ["crush"]
